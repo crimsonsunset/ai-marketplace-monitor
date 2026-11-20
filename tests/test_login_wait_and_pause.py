@@ -187,6 +187,8 @@ def test_login_waits_for_the_login(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_listing_details_are_retried_after_the_login(monkeypatch: pytest.MonkeyPatch) -> None:
     class Details:
+        images = ()
+
         def to_cache(self, post_url: str) -> None:
             pass
 

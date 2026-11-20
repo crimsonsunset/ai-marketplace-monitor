@@ -48,6 +48,10 @@ LABELS: Tuple[str, ...] = (
     "Radius",
     "Apply",
     "Sold & out of stock",
+    # the listing photo gallery's next control (carousel model reads)
+    "Next photo",
+    "View next image",
+    "Next image",
     # in seller.py, which reads what a seller's panel and profile say
     "Highly rated",
     "out of 5",

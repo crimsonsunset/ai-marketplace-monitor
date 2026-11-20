@@ -4,7 +4,7 @@ import datetime
 import re
 from dataclasses import asdict
 from logging import Logger
-from typing import TYPE_CHECKING, Any, List, Tuple, cast
+from typing import TYPE_CHECKING, Any, Callable, List, Tuple, cast
 
 from rich.pretty import pretty_repr
 
@@ -431,9 +431,45 @@ class FacebookItemPage(WebPage):
         if seller is not None:
             res.seller_id = seller.id
             res.seller_info = {"seller": asdict(seller)}
+        res.images = self.collect_carousel_urls()
         if self.logger:
             self.logger.debug(f"{hilight('[Retrieve]', 'succ')} {pretty_repr(res)}")
         return cast(Listing, res)
+
+    def collect_carousel_urls(self: "FacebookItemPage") -> List[str]:
+        """Click through the gallery and return each distinct listing photo URL."""
+
+        def current_url() -> str:
+            locator = self.page.locator('img[src*="scontent"]')
+            if locator.count() == 0:
+                return ""
+            return locator.first.get_attribute("src") or ""
+
+        def has_next() -> bool:
+            return self._next_photo_button().count() > 0
+
+        def click_next() -> None:
+            self._next_photo_button().first.click(timeout=2000)
+            self.page.wait_for_timeout(400)
+
+        try:
+            return walk_gallery(current_url, has_next, click_next)
+        except KeyboardInterrupt:
+            raise
+        except Exception as exc:
+            if self.logger:
+                self.logger.debug(f"{hilight('[Retrieve]', 'fail')} Carousel walk failed: {exc}")
+            return []
+
+    def _next_photo_button(self: "FacebookItemPage") -> Any:
+        """Return the gallery's next control, localized when a translator is set."""
+        labels = [
+            self.translator("Next photo"),
+            self.translator("View next image"),
+            self.translator("Next image"),
+        ]
+        selector = ", ".join(f'[aria-label="{label}"]' for label in labels)
+        return self.page.locator(selector)
 
 
 class FacebookRegularItemPage(FacebookItemPage):
@@ -985,6 +1021,46 @@ class FacebookSellerProfilePage(WebPage):
         if self.logger:
             self.logger.debug(f"{hilight('[Retrieve]', 'succ')} seller {pretty_repr(seller)}")
         return seller
+
+
+def is_listing_photo_url(url: str) -> bool:
+    """Return True for a Facebook CDN photo, not a static UI asset."""
+    if not url:
+        return False
+    lowered = url.lower()
+    if "rsrc.php" in lowered or "emoji.php" in lowered or "play_48dp" in lowered:
+        return False
+    return "scontent" in lowered
+
+
+def photo_identity(url: str) -> str:
+    """Return the URL path, ignoring CDN query tokens."""
+    return url.split("?")[0]
+
+
+def walk_gallery(
+    current_url: Callable[[], str],
+    has_next: Callable[[], bool],
+    click_next: Callable[[], None],
+    max_slides: int = 8,
+) -> List[str]:
+    """Click through a gallery and return each distinct listing photo URL."""
+    found: List[str] = []
+    seen: set[str] = set()
+    for _ in range(max_slides):
+        url = current_url() or ""
+        identity = photo_identity(url)
+        if identity and identity in seen:
+            break
+        if is_listing_photo_url(url):
+            seen.add(identity)
+            found.append(url)
+        if not has_next():
+            break
+        click_next()
+        if photo_identity(current_url() or "") == identity and identity:
+            break
+    return found
 
 
 def parse_listing(

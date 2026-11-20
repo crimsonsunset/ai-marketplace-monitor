@@ -1,5 +1,5 @@
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, Optional, Tuple, Type
+from typing import Any, Dict, List, Optional, Tuple, Type
 
 from diskcache import Cache  # type: ignore
 
@@ -31,6 +31,16 @@ class Listing:
     # where the marketplace says; "" otherwise. Not part of the hash.
     post_date: str = ""
     delivery: str = ""
+    # Carousel URLs and sticker fields. Defaults keep old cache rows loadable.
+    # Not part of the hash: a photo or a model read does not re-rate the deal.
+    images: List[str] = field(default_factory=list)
+    brand: str = ""
+    model: str = ""
+    size_in: str = ""
+    image_index: Optional[int] = None
+    confidence: str = ""
+    # Looked-up set specs. Empty until a model is researched. Not part of the hash.
+    specs: Dict[str, str] = field(default_factory=dict)
 
     @property
     def seller_state(self: "Listing") -> str:
@@ -46,6 +56,7 @@ class Listing:
 
     @property
     def hash(self: "Listing") -> str:
+        """Hash the deal identity, ignoring photos, seller info, model reads, and specs."""
         # we need to normalize post_url before hashing because post_url will be different
         # each time from a search page. We also does not count image
         return hash_dict(
@@ -60,6 +71,13 @@ class Listing:
                     "seller_parsed",
                     "post_date",
                     "delivery",
+                    "images",
+                    "brand",
+                    "model",
+                    "size_in",
+                    "image_index",
+                    "confidence",
+                    "specs",
                 )
             }
         )

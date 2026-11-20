@@ -20,6 +20,7 @@ from .notification import (
     RECIPIENT,
     NotificationConfig,
     NotificationStatus,
+    format_model_line,
     notification_field,
 )
 from .seller import seller_status
@@ -221,6 +222,7 @@ class EmailNotificationConfig(NotificationConfig):
                 )
             )
             messages[-1] += f"\nSeller: {seller_status(listing.seller_info)}"
+            messages[-1] += format_model_line(listing, "plain_text")
         message = "\n\n".join(messages)
         return message
 

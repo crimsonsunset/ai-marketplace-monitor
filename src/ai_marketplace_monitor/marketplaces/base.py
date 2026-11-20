@@ -741,6 +741,30 @@ class ItemConfig(MarketItemCommonConfig):
 TMarketplaceConfig = TypeVar("TMarketplaceConfig", bound=MarketplaceConfig)
 TItemConfig = TypeVar("TItemConfig", bound=ItemConfig)
 
+# what the listing page adds to a search card; title, price and the hero image stay
+# from the search page, which we trust a bit more
+ITEM_PAGE_FIELDS = (
+    "condition",
+    "seller",
+    "description",
+    "seller_id",
+    "seller_info",
+    "post_date",
+    "delivery",
+    "images",
+    "brand",
+    "model",
+    "size_in",
+    "image_index",
+    "confidence",
+)
+
+
+def copy_item_page_fields(listing: Listing, details: Listing) -> None:
+    """Copy what only the listing page knows onto the search listing that gets notified."""
+    for attr in ITEM_PAGE_FIELDS:
+        setattr(listing, attr, getattr(details, attr))
+
 
 @dataclass
 class SearchPage:
@@ -1029,19 +1053,7 @@ class Marketplace(Generic[TMarketplaceConfig, TItemConfig]):
                             f"""{hilight("[Retrieve]", "fail")} Failed to get item details: {e}"""
                         )
                     continue
-                # currently we trust the other items from summary page a bit better
-                # so we do not copy title, description etc from the detailed result
-                for attr in (
-                    "condition",
-                    "seller",
-                    "description",
-                    "seller_id",
-                    "seller_info",
-                    "post_date",
-                    "delivery",
-                ):
-                    # other attributes should be consistent
-                    setattr(listing, attr, getattr(details, attr))
+                copy_item_page_fields(listing, details)
                 listing.name = item_config.name
                 if self.logger:
                     self.logger.debug(

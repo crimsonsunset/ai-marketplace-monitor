@@ -29,6 +29,7 @@ from ...utils import (
     amm_home,
     counter,
     hilight,
+    resize_image_long_side,
 )
 from ..base import (
     ItemConfig,
@@ -596,8 +597,37 @@ class FacebookMarketplace(Marketplace):
                 "The listing might be missing key information (e.g. seller) or not in English."
                 "Please add option language to your marketplace configuration is the latter is the case. See https://github.com/BoPeng/ai-marketplace-monitor?tab=readme-ov-file#support-for-non-english-languages for details."
             )
+        self._read_model_from_carousel(details)
         details.to_cache(post_url)
         return details, False
+
+    def _read_model_from_carousel(self: "FacebookMarketplace", details: Listing) -> None:
+        """Download item-page photos and store a sticker model. Skip on cache hits.
+
+        Called only after a fresh parse. A listing loaded from cache is returned
+        earlier and is not backfilled.
+        """
+        # ai imports marketplaces.base, so a module-level import here would be circular
+        from ...ai import has_full_model_token, read_model_from_photos
+
+        if not details.images or self.page is None:
+            return
+        if has_full_model_token(details.title, details.description):
+            return
+        blobs: List[bytes] = []
+        for url in details.images:
+            blob = _download_photo(self.page, url)
+            if blob:
+                blobs.append(resize_image_long_side(blob))
+        if not blobs:
+            return
+        try:
+            read_model_from_photos(details, blobs, logger=self.logger)
+        except KeyboardInterrupt:
+            raise
+        except Exception as exc:
+            if self.logger:
+                self.logger.debug(f"{hilight('[AI]', 'fail')} Model photo read failed: {exc}")
 
     def check_status(
         self: "FacebookMarketplace", records: List[EvaluationRecord], as_of: float | None = None
@@ -654,3 +684,16 @@ class FacebookMarketplace(Marketplace):
             if self.logger:
                 self.logger.info(f"""{hilight("[Status]", "info")} {record.title}: {state}""")
         return read
+
+
+def _download_photo(page: "Page", url: str) -> bytes | None:
+    """Download one photo with the logged-in browser context."""
+    try:
+        response = page.context.request.get(url, timeout=20_000)
+        if not response.ok:
+            return None
+        return response.body()
+    except KeyboardInterrupt:
+        raise
+    except Exception:
+        return None
