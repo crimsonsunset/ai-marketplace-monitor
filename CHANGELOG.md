@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Read brand, model, and size from every Facebook listing carousel photo, and include them in notifications and the found CSV ([#1](https://github.com/crimsonsunset/ai-marketplace-monitor/issues/1))
+
+### Fixed
+- An item's `searched_count` no longer changes its hash, so cached AI answers are reused across searches
+
 ## [0.10.16] - 2026-10-14
 
 ### Added
