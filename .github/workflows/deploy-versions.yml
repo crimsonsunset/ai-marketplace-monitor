@@ -20,6 +20,12 @@ jobs:
         with:
           fetch-depth: 0 # the release tags decide which version the templates must pin
 
+      # Forks often ship without upstream release tags; the checker needs them to know 0.10.16 is released.
+      - name: Fetch upstream release tags
+        run: |
+          git remote add upstream https://github.com/BoPeng/ai-marketplace-monitor.git 2>/dev/null || true
+          git fetch upstream --tags --force 'refs/tags/v*:refs/tags/v*'
+
       - uses: actions/setup-python@v7.0.0
         with:
           python-version: "3.12"
