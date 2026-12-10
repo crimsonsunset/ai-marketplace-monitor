@@ -31,10 +31,11 @@ jobs:
   tests:
     needs: linting
     name: ${{ matrix.os }} / ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [Ubuntu, MacOS]
+        # ubuntu-latest is 26.04; Playwright 1.54 does not ship browsers for it yet.
+        os: [ubuntu-24.04, macos-latest]
         python-version: ["3.10", "3.11", "3.12"]
       fail-fast: true
     steps:
